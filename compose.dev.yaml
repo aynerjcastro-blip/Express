@@ -1,0 +1,35 @@
+# =========================================================
+# Sobrescritura para DESARROLLO (se combina con compose.yaml):
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+#
+# - Usa las etapas "desarrollo" de los Dockerfiles
+# - Monta el código fuente con bind mounts (recarga en caliente)
+# - Publica el servidor de Vite (5173) y la API (3000)
+# =========================================================
+
+services:
+
+  api:
+    build:
+      target: desarrollo
+    image: colegio-api:dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./backend/src:/app/src         # node --watch reinicia al guardar
+    ports:
+      - "3000:3000"
+
+  web:
+    build:
+      target: desarrollo
+    image: colegio-web:dev
+    environment:
+      VITE_API_PROXY: http://api:3000  # el proxy de Vite usa el DNS interno
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
+    volumes:
+      - ./frontend/src:/app/src        # Vite aplica HMR al guardar
+      - ./frontend/index.html:/app/index.html
+    ports: !override
+      - "5173:5173"

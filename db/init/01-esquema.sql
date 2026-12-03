@@ -1,0 +1,13 @@
+-- Se ejecuta automáticamente SOLO la primera vez que se crea el volumen de datos.
+-- Si el volumen ya existe, PostgreSQL ignora esta carpeta.
+
+CREATE TABLE IF NOT EXISTS estudiantes (
+  id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  documento  VARCHAR(12)  NOT NULL UNIQUE,
+  nombre     VARCHAR(80)  NOT NULL,
+  apellido   VARCHAR(80)  NOT NULL,
+  grado      SMALLINT     NOT NULL CHECK (grado BETWEEN 0 AND 11),
+  creado_en  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_estudiantes_grado ON estudiantes (grado);

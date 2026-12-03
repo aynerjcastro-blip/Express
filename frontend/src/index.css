@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* Paleta institucional UNICESAR como tokens de Tailwind v4 */
+@theme {
+  --color-unicesar-verde: #6BBE37;
+  --color-unicesar-azul: #5B8FA3;
+  --color-unicesar-oscuro: #003D82;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
