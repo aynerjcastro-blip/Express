@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe - Taller de contenerización del Sistema del Colegio</title>
+<style>
+  @page { size: Letter; margin: 18mm 16mm; }
+  :root { --azul:#0b3a75; --verde:#5fb336; --gris:#5b6472; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color:#1d2330; max-width: 860px; margin: 0 auto; padding: 0 12px; }
+  h1 { color: var(--azul); font-size: 22pt; margin: 0 0 4px; }
+  h2 { color: var(--azul); font-size: 14.5pt; border-bottom: 2px solid var(--verde); padding-bottom: 3px; margin-top: 26px; page-break-after: avoid; }
+  h3 { color: var(--azul); font-size: 11.5pt; margin: 16px 0 6px; page-break-after: avoid; }
+  .portada { border-left: 6px solid var(--verde); padding: 8px 16px; margin: 10px 0 18px; background:#f4f7fb; }
+  .portada p { margin: 2px 0; color: var(--gris); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 9.5pt; page-break-inside: avoid; }
+  th { background: var(--azul); color: #fff; text-align: left; padding: 5px 7px; }
+  td { border-bottom: 1px solid #dde3ea; padding: 4px 7px; vertical-align: top; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9pt; }
+  code { background:#eef2f7; padding: 0 3px; border-radius: 3px; }
+  pre { background: #0f1b2d; color: #e6edf3; padding: 8px 10px; border-radius: 5px; white-space: pre-wrap; page-break-inside: avoid; }
+  .nota { background:#fff8e6; border-left: 4px solid #e0a800; padding: 6px 10px; margin: 8px 0; }
+  .ok { background:#eef8ea; border-left: 4px solid var(--verde); padding: 6px 10px; margin: 8px 0; }
+  figure { margin: 10px 0; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #ccd4de; border-radius: 4px; }
+  figcaption { font-size: 9pt; color: var(--gris); text-align: center; margin-top: 3px; }
+  .salto { page-break-before: always; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<h1>Taller práctico: Contenerización del Sistema de Administración de un Colegio</h1>
+<div class="portada">
+  <p><strong>Curso:</strong> Programación Web - Contenerización de Aplicaciones Web</p>
+  <p><strong>Estudiante:</strong> Ayner Jose Castro Benavides</p>
+  <p><strong>Fecha:</strong> 3 de diciembre de 2026</p>
+  <p><strong>Entorno:</strong> Windows 11 Pro, Docker Desktop (Engine 29.9.3, backend WSL2), Docker Compose v5.7.0, Git 2.55, VS Code 1.148</p>
+  <p><strong>Proyecto:</strong> <code>C:\Proyectos\colegio-docker</code> (React 19 + Nginx, Node 22 + Express 5, PostgreSQL 17)</p>
+</div>
+
+<h2>Resumen</h2>
+<p>Se completaron las fases 0 a 5 y la parte A de la fase 7 sobre el proyecto <code>colegio-docker</code>, con la evidencia de cada fase guardada en la carpeta <code>evidencias/</code>. La fase 6 (GHCR y GitHub Actions) quedó preparada y validada localmente; su publicación en GitHub está pendiente porque requiere el token y el repositorio del estudiante. Como reto adicional se añadió un escaneo de seguridad con Trivy al pipeline, que obligó a corregir dos vulnerabilidades críticas en las imágenes.</p>
+<p>Durante las pruebas se encontraron y corrigieron tres problemas reales del proyecto:</p>
+<ol>
+  <li><strong>La API se caía cuando PostgreSQL se reiniciaba</strong> (Fase 4). El pool de <code>pg</code> emite un evento <code>error</code> cuando la base cierra las conexiones inactivas, y al no estar manejado terminaba el proceso de Node. Se añadió <code>pool.on("error", ...)</code> en <code>backend/src/db/pool.js</code>.</li>
+  <li><strong>El servicio <code>web</code> no tenía healthcheck</strong>, así que <code>docker compose ps</code> no podía mostrar los tres servicios <em>healthy</em> que pide la evidencia de la Fase 5. Se añadió en <code>compose.yaml</code> (y su variante para Vite en <code>compose.dev.yaml</code>).</li>
+  <li><strong>La recarga en caliente de la API no funciona en Docker Desktop sobre disco de Windows</strong>: <code>node --watch</code> no recibe los eventos del bind mount. Se configuró <code>docker compose watch</code> en <code>compose.dev.yaml</code>.</li>
+</ol>
+
+<h2>Fase 0. Preparación del entorno</h2>
+<ul>
+  <li><code>docker version</code> muestra Client y Server 29.9.3; <code>docker compose version</code> v5.7.0 (evidencia: <code>fase0-herramientas.txt</code>).</li>
+  <li>El proyecto se descomprimió en <code>C:\Proyectos\colegio-docker</code>. Se conservó la solución de referencia como base y se fue verificando fase por fase; los Dockerfiles intermedios de la Fase 2 se escribieron aparte en <code>taller/fase2/</code>.</li>
+  <li>Se creó <code>secrets/db_password.txt</code> y se comprobó con <code>git check-ignore</code> que <code>.gitignore</code> excluye <code>secrets/*.txt</code> y <code>.env</code>. Ningún secreto está versionado.</li>
+  <li>Se inicializó Git en la rama <code>main</code> con un primer commit. Se añadió <code>.gitattributes</code> con <code>eol=lf</code> para que Windows no convierta a CRLF los scripts y Dockerfiles.</li>
+</ul>
+
+<h2>Fase 1. Primeros contenedores</h2>
+<p>Se ejecutó todo el ciclo de vida (<code>run</code>, <code>ps</code>, <code>logs</code>, <code>exec</code>, <code>stop</code>/<code>start</code>, <code>rm</code>) con <code>nginx:1.29-alpine</code> y una base efímera <code>postgres:17-alpine</code> (PostgreSQL 17.12). Evidencia: <code>fase1-contenedores.txt</code>.</p>
+<h3>(a) ¿Por qué el cambio sobrevivió a stop/start y no a rm?</h3>
+<p>Cada contenedor tiene una <strong>capa escribible</strong> propia encima de las capas de solo lectura de la imagen. <code>docker exec</code> escribió el nuevo <code>index.html</code> en esa capa. <code>stop</code> y <code>start</code> detienen y reanudan el mismo contenedor, así que su capa se conserva y la página seguía mostrando <code>&lt;h1&gt;Colegio&lt;/h1&gt;</code>. <code>docker rm</code> elimina el contenedor junto con su capa; el nuevo <code>docker run</code> crea otro contenedor con una capa vacía sobre la misma imagen, y se vio otra vez "Welcome to nginx!". Por eso los datos que deben perdurar van en volúmenes.</p>
+<h3>(b) Namespace que explica cada resultado del paso 2</h3>
+<table>
+  <tr><th>Comando</th><th>Resultado</th><th>Mecanismo</th></tr>
+  <tr><td><code>alpine ps</code></td><td>Un solo proceso, <code>ps</code> con PID 1</td><td>Namespace <strong>pid</strong>: el contenedor solo ve su propio árbol de procesos.</td></tr>
+  <tr><td><code>alpine hostname</code></td><td><code>c18cfbdaedb2</code> (el ID del contenedor)</td><td>Namespace <strong>uts</strong>: nombre de host propio.</td></tr>
+  <tr><td><code>alpine ip addr</code></td><td><code>lo</code> y <code>eth0</code> con 172.17.0.2/16</td><td>Namespace <strong>net</strong>: pila de red propia conectada al bridge <code>docker0</code>.</td></tr>
+  <tr><td><code>--memory=64m ... memory.max</code></td><td><code>67108864</code> (64 MiB)</td><td>No es un namespace: es un <strong>cgroup</strong> (v2), que limita los recursos.</td></tr>
+</table>
+<h3>(c) Tamaños de las imágenes descargadas</h3>
+<table>
+  <tr><th>Imagen</th><th>Tamaño en disco</th><th>Tamaño comprimido (contenido)</th></tr>
+  <tr><td>postgres:17-alpine</td><td>424 MB</td><td>118 MB</td></tr>
+  <tr><td>nginx:1.29-alpine</td><td>93.5 MB</td><td>26.9 MB</td></tr>
+  <tr><td>alpine:latest</td><td>13 MB</td><td>3.94 MB</td></tr>
+  <tr><td>hello-world:latest</td><td>25.9 kB</td><td>9.49 kB</td></tr>
+</table>
+
+<h2>Fase 2. Dockerfile de una sola etapa</h2>
+<p>Dockerfiles en <code>taller/fase2/</code> (<code>Dockerfile.v1</code>, <code>Dockerfile.v2</code>, <code>Dockerfile.shell</code>). Evidencia: <code>fase2-dockerfile.txt</code>.</p>
+<table>
+  <tr><th>Imagen</th><th>Base</th><th>Tamaño (disco / contenido)</th><th>1ª construcción</th><th>Tras cambiar <code>src/app.js</code></th></tr>
+  <tr><td>colegio-api:v1</td><td>node:22 (Debian)</td><td>1.64 GB / 411 MB</td><td>47.1 s</td><td>5.9 s: <code>RUN npm ci</code> se ejecuta otra vez</td></tr>
+  <tr><td>colegio-api:v2</td><td>node:22-alpine</td><td>252 MB / 63.6 MB</td><td>7.4 s</td><td>1.6 s: <code>npm ci</code> aparece como CACHED</td></tr>
+</table>
+<p>En v1, <code>COPY . .</code> va antes de <code>npm ci</code>, así que cualquier cambio en el código invalida la caché de dependencias. En v2 se copian primero <code>package.json</code> y <code>package-lock.json</code>; mientras no cambien, la capa de <code>npm ci</code> se reutiliza. Además v2 instala solo dependencias de producción, corre como el usuario <code>node</code> y usa la forma exec.</p>
+<h3>API sin base de datos</h3>
+<pre>$ curl -i http://localhost:3000/api/salud
+HTTP/1.1 503 Service Unavailable
+{"estado":"degradado","baseDeDatos":"sin conexión","version":"dev"}
+$ docker exec api-sola whoami
+node</pre>
+<p>Sin variables, <code>docker run --rm colegio-api:v2</code> termina con <code>Error: Falta la variable de entorno DB_NAME (o DB_NAME_FILE)</code>.</p>
+<h3>Forma exec frente a forma shell</h3>
+<table>
+  <tr><th>Variante</th><th>PID 1</th><th>docker stop</th><th>Código de salida</th></tr>
+  <tr><td>v2, <code>CMD ["node","src/server.js"]</code> (exec)</td><td>node</td><td>0.49 a 0.53 s</td><td>0, con el log "Señal SIGTERM recibida"</td></tr>
+  <tr><td><code>CMD node src/server.js</code> (shell) sobre Alpine</td><td>node</td><td>0.56 s</td><td>0</td></tr>
+  <tr><td>v1, <code>CMD npm start</code> (shell) sobre Debian</td><td><code>/bin/sh -c npm start</code></td><td>3.50 s</td><td>137 (SIGKILL)</td></tr>
+  <tr><td><code>sh -c "node src/server.js; echo fin"</code></td><td>sh</td><td>3.49 s</td><td>137 (SIGKILL)</td></tr>
+</table>
+<p>Con la forma exec, Node es el PID 1 y recibe directamente el SIGTERM de <code>docker stop</code>; el manejador de <code>server.js</code> cierra el servidor y el pool y sale en medio segundo. Con la forma shell el PID 1 es <code>/bin/sh</code>, que no reenvía la señal a su hijo; Docker espera el plazo de gracia y mata el contenedor con SIGKILL (código 137), sin apagado ordenado. Hallazgo interesante: en Alpine, la shell de BusyBox hace <code>exec</code> del último comando cuando <code>CMD</code> tiene un solo comando, por eso esa variante se comportó igual que la forma exec. El problema aparece con <code>npm start</code> o con comandos compuestos, que es lo habitual. (En este Docker Desktop el plazo de gracia observado fue de unos 3.5 s.)</p>
+
+<h2>Fase 3. Multi-stage builds</h2>
+<p>Evidencia: <code>fase3-multistage.txt</code>. La etapa <code>pruebas</code> ejecutó las 20 pruebas (20 pass, 0 fail). Al cambiar <code>grado: 12</code> por <code>grado: 10</code> en "rechaza un grado fuera del rango", la construcción falló (<code>not ok 3</code>, <code>exit code: 1</code>); luego se revirtió el cambio.</p>
+<table>
+  <tr><th>Imagen</th><th>Etapa / base</th><th>Disco</th><th>Contenido</th></tr>
+  <tr><td>colegio-api:v1</td><td>node:22, una etapa</td><td>1.64 GB</td><td>411 MB</td></tr>
+  <tr><td>colegio-api:v2</td><td>node:22-alpine, una etapa</td><td>252 MB</td><td>63.6 MB</td></tr>
+  <tr><td>colegio-api:local</td><td>multi-stage, <code>produccion</code></td><td>246 MB</td><td>62.2 MB</td></tr>
+  <tr><td>colegio-web:dev</td><td><code>desarrollo</code> (Node + Vite)</td><td>370 MB</td><td>94.9 MB</td></tr>
+  <tr><td>colegio-web:local</td><td><code>produccion</code> (nginx-unprivileged)</td><td>81.9 MB</td><td>23.2 MB</td></tr>
+</table>
+<p>Verificaciones: <code>colegio-web:local</code> corre como <code>uid=101(nginx)</code> y no contiene Node (<code>which node</code> no devuelve nada); <code>colegio-api:local</code> solo contiene <code>node_modules</code>, <code>package.json</code> y <code>src</code>, sin <code>test/</code>. La imagen web pasa de 370 MB a 82 MB porque la etapa final solo copia los archivos compilados de <code>dist/</code> sobre Nginx.</p>
+<p class="nota">Tras el reto de Trivy (ver más abajo) las imágenes finales quedaron en 256 MB (api) y 119 MB (web), porque se aplicaron los parches de seguridad del sistema base.</p>
+
+<h2>Fase 4. Redes y volúmenes a mano</h2>
+<p>Evidencia: <code>fase4-redes-volumenes.txt</code>, <code>fase4-app.png</code>, <code>respaldo-fase4.sql</code>. Se crearon <code>red-web</code>, <code>red-datos</code> (interna) y el volumen <code>datos-db</code>. La base ejecutó <code>01-esquema.sql</code> y <code>02-datos.sql</code>, la API respondió <code>{ estado: 'ok', baseDeDatos: 'conectada' }</code> y se registró un estudiante nuevo desde el frontend (HTTP 201 con <code>Location: /api/estudiantes/9</code>).</p>
+<figure><img src="../evidencias/fase4-app.png" alt="Aplicación funcionando"><figcaption>Fase 4: tablero con 9 estudiantes y "API: ok - base de datos conectada" en el pie.</figcaption></figure>
+<h3>Aislamiento de redes (paso 5)</h3>
+<table>
+  <tr><th>Comando</th><th>Resultado</th><th>Explicación</th></tr>
+  <tr><td><code>docker exec web nslookup api</code></td><td>Resuelve 172.19.0.2</td><td><code>web</code> y <code>api</code> comparten <code>red-web</code>; el DNS interno de Docker (127.0.0.11) resuelve el nombre del contenedor.</td></tr>
+  <tr><td><code>docker exec web nslookup db</code></td><td>Falla</td><td><code>web</code> no está en <code>red-datos</code>: no puede ver ni resolver la base. Solo la API, conectada a las dos redes, hace de puente.</td></tr>
+  <tr><td><code>docker exec db ping -c 1 8.8.8.8</code></td><td><code>Network unreachable</code></td><td><code>red-datos</code> se creó con <code>--internal</code>: no tiene salida a internet.</td></tr>
+</table>
+<h3>Persistencia (paso 6)</h3>
+<p>Al recrear <code>db</code> sobre el mismo volumen, <code>docker logs db | grep -c initdb.d</code> devolvió <code>0</code>: los scripts no se ejecutan porque el volumen ya tiene datos, y el estudiante registrado seguía ahí.</p>
+<p class="nota"><strong>Error encontrado y corregido.</strong> En la primera ejecución, al hacer <code>docker rm -f db</code> la API se cayó y Nginx respondió 504 y luego 502. La causa: el pool de <code>pg</code> emitió un evento <code>error</code> por las conexiones cortadas y, sin manejador, Node terminó el proceso. Se añadió <code>pool.on("error", ...)</code> en <code>backend/src/db/pool.js</code>; al repetir la prueba la API siguió viva, registró "Conexión inactiva del pool perdida" y se reconectó sola.</p>
+<p><strong>Comandos necesarios:</strong> unos 10 para levantar el sistema (3 de redes y volumen, 1 de la base, 2 de la API, 1 del frontend, más las verificaciones), frente a uno solo con Compose. Los errores cometidos fueron de entorno: en Git Bash para Windows hay que usar <code>MSYS_NO_PATHCONV=1</code> y <code>$(pwd -W)</code> para que las rutas de <code>-v</code> no se transformen.</p>
+
+<h2>Fase 5. Docker Compose</h2>
+<p>Evidencia: <code>fase5-compose.txt</code>, <code>fase5-adminer.png</code>, <code>fase5-dev-hmr-cambio.png</code>. <code>docker compose config --quiet</code> validó el archivo y <code>docker compose up -d --build</code> levantó todo en 17 s, en orden: db healthy, luego api healthy, luego web.</p>
+<pre>NAME            SERVICE   STATUS
+colegio-api-1   api       Up 36 seconds (healthy)
+colegio-db-1    db        Up 41 seconds (healthy)
+colegio-web-1   web       Up 12 seconds (healthy)</pre>
+<p>La API escribe una línea JSON por petición: <code>{"metodo":"GET","ruta":"/api/estudiantes","estado":200,"ms":4.3}</code>.</p>
+<figure><img src="../evidencias/fase5-adminer.png" alt="Adminer"><figcaption>Perfil "herramientas": Adminer en el puerto 8081 mostrando la tabla estudiantes.</figcaption></figure>
+<h3>Comportamiento ante fallos (paso 5)</h3>
+<ul>
+  <li><code>docker compose stop db</code>: <code>/api/salud</code> responde <strong>503</strong> y, unos 41 s después, la API aparece <em>(unhealthy)</em> (3 fallos seguidos del healthcheck cada 10 s, más los tiempos de espera).</li>
+  <li><code>docker compose start db</code>: la API vuelve a <em>(healthy)</em> en unos 8 s, <strong>sin reiniciarse</strong> (RestartCount = 0), porque el pool se reconecta solo.</li>
+  <li><code>docker compose exec api kill 1</code>: el proceso principal termina y Docker reinicia el contenedor por <code>restart: unless-stopped</code> (RestartCount pasa a 1).</li>
+  <li><code>docker compose stop api</code>: el contenedor queda en <em>Exited (0)</em> y no se reinicia (RestartCount sigue en 1).</li>
+</ul>
+<p><strong>Diferencia:</strong> la política <code>unless-stopped</code> reinicia el contenedor cuando su proceso termina por sí mismo (caída, error, <code>kill</code> desde dentro). Una detención manual con <code>docker stop</code> o <code>docker compose stop</code> se interpreta como una decisión del operador, y Docker la respeta: no lo reinicia, ni siquiera al reiniciar el daemon.</p>
+<h3>Desarrollo con recarga en caliente (paso 6)</h3>
+<p>En Windows, con el proyecto en un disco NTFS, ninguno de los dos cambios se detectó al principio: los eventos <code>inotify</code> no cruzan el bind mount de Docker Desktop. Solución aplicada:</p>
+<ul>
+  <li><strong>Frontend:</strong> <code>VITE_USE_POLLING=true</code> en <code>.env</code>. Al cambiar el título en <code>Header.jsx</code>, Vite registró <code>hmr update /src/components/Header/Header.jsx</code> y el navegador se actualizó sin recargar.</li>
+  <li><strong>API:</strong> <code>develop.watch</code> con <code>action: restart</code> en <code>compose.dev.yaml</code> y <code>docker compose watch</code>. Al añadir <code>colegio: "UNICESAR"</code> a <code>/api/salud</code>, Compose reinició la API y la respuesta pasó a <code>{"estado":"ok",...,"colegio":"UNICESAR"}</code>.</li>
+</ul>
+<figure><img src="../evidencias/fase5-dev-hmr-cambio.png" alt="Recarga en caliente"><figcaption>Modo desarrollo en el puerto 5173: el título cambiado ("Gestión de Estudiantes - UNICESAR") aplicado en caliente.</figcaption></figure>
+<h3>Ciclo de los datos (paso 7)</h3>
+<p>Con un estudiante extra (total 9): tras <code>down</code> y <code>up</code> el total siguió en 9 (el volumen <code>colegio_datos-db</code> se conserva); tras <code>down -v</code> y <code>up</code> volvió a 8, los estudiantes iniciales, porque se borró el volumen y los scripts de <code>db/init</code> se ejecutaron de nuevo.</p>
+
+<h2>Fase 6. Registro de imágenes y CI/CD</h2>
+<p class="nota"><strong>Pendiente del estudiante.</strong> Esta fase requiere un token de GitHub con <code>write:packages</code> y crear el repositorio <code>colegio-docker</code>; no se publicó nada en GitHub sin esa autorización. Lo que sí quedó listo y verificado:</p>
+<ul>
+  <li>El workflow <code>.github/workflows/docker.yml</code> tiene los jobs <code>pruebas</code>, <code>escaneo</code> (nuevo, Trivy) y <code>publicar</code> (matriz api/web, etiquetas semver, <code>sha-*</code> y <code>latest</code>). Se validó con <code>actionlint</code> sin errores.</li>
+  <li>El job <code>pruebas</code> reproduce localmente lo mismo que <code>docker build --target pruebas</code>, y ya se demostró que falla con una prueba rota (Fase 3).</li>
+  <li>El flujo de publicar, descargar y ejecutar se ensayó completo con un registro local (<code>registry:3</code> en <code>localhost:5000</code>), ver Fase 7.</li>
+  <li>El repositorio Git local tiene la rama <code>main</code> con todos los commits y sin secretos.</li>
+</ul>
+<p>Comandos para terminarla (PowerShell):</p>
+<pre>$env:GITHUB_USER = "luminuos09"
+$env:TOKEN | docker login ghcr.io -u $env:GITHUB_USER --password-stdin
+$env:IMAGEN_PREFIJO = "ghcr.io/$env:GITHUB_USER/colegio"; $env:TAG = "0.1.0"
+docker compose build api web; docker compose push api web
+git remote add origin https://github.com/$env:GITHUB_USER/colegio-docker.git
+git push -u origin main
+git tag v1.0.0; git push origin v1.0.0</pre>
+
+<h2>Fase 7. Producción y observabilidad (parte A)</h2>
+<p>Evidencia: <code>fase7-produccion.txt</code>, <code>fase7-version-1.0.0.png</code>, <code>fase7-version-1.1.0.png</code>, <code>fase7-respaldos/</code>. Como GHCR está pendiente, el registro se simuló con <code>registry:3</code> en <code>localhost:5000</code>: el procedimiento es idéntico, solo cambia <code>IMAGEN_PREFIJO</code>.</p>
+<h3>Despliegue desde el registro, sin código fuente</h3>
+<p>La carpeta <code>despliegue-colegio/</code> solo contiene <code>compose.yaml</code>, <code>compose.prod.yaml</code>, <code>db/</code>, <code>secrets/</code> y <code>.env</code> (<code>IMAGEN_PREFIJO=localhost:5000/colegio</code>, <code>TAG=1.0.0</code>). Antes se borraron las imágenes locales. <code>docker compose pull</code> y <code>up -d --no-build</code> dejaron el sistema respondiendo en 12.5 s con <code>"version":"1.0.0"</code>.</p>
+<h3>Observabilidad con 500 peticiones</h3>
+<table>
+  <tr><th>Contenedor</th><th>CPU</th><th>Memoria</th><th>PIDs</th></tr>
+  <tr><td>colegio-api-1</td><td>2.8 a 4.1 %</td><td>23.5 a 26.9 MiB</td><td>11</td></tr>
+  <tr><td>colegio-db-1</td><td>0.5 a 3.3 %</td><td>22.8 a 23.3 MiB</td><td>7</td></tr>
+  <tr><td>colegio-web-1</td><td>0.8 %</td><td>15.4 a 15.8 MiB</td><td>17</td></tr>
+</table>
+<ul>
+  <li>500 peticiones en 26.8 s (limitado por <code>curl</code> secuencial desde Windows). Tiempo de respuesta de la API: promedio 1.14 ms, p50 1.1 ms, p95 1.5 ms, máximo 4.3 ms.</li>
+  <li><code>grep -c '"estado":200'</code> contó <strong>500</strong> respuestas 200.</li>
+  <li>El filtro de errores <code>"estado":(4|5)xx</code> encontró solo las dos peticiones provocadas a propósito: un 404 (<code>/api/estudiantes/999</code>) y un 422 (POST con datos inválidos). Ningún 5xx.</li>
+  <li><code>docker inspect ... .State.Health</code>: <code>"Status":"healthy","FailingStreak":0</code>.</li>
+</ul>
+<h3>Actualización y reversión</h3>
+<table>
+  <tr><th>Operación</th><th>Tiempo medido</th></tr>
+  <tr><td>Actualización 1.0.0 a 1.1.0 (<code>pull</code> + <code>up -d --no-build</code> hasta responder 1.1.0)</td><td>9.6 s</td></tr>
+  <tr><td>Reversión 1.1.0 a 1.0.0 (imágenes ya en caché, solo <code>up -d --no-build</code>)</td><td>7.6 s</td></tr>
+</table>
+<p>Solo se recrearon <code>api</code> y <code>web</code>; la base y sus datos no se tocaron.</p>
+<figure><img src="../evidencias/fase7-version-1.1.0.png" alt="Versión 1.1.0"><figcaption>Versión 1.1.0: subtítulo nuevo y pie con "Frontend v1.1.0" y "API: ok (v1.1.0)".</figcaption></figure>
+<h3>Respaldo y recuperación ante desastre</h3>
+<ol>
+  <li>Se registró un estudiante de control (total 9) y se ejecutó <code>./respaldar.sh</code>, que creó <code>respaldos/colegio-AAAA-MM-DD_HHMM.sql.gz</code> (1.2 kB).</li>
+  <li>Desastre simulado con <code>docker compose down -v</code>; al subir de nuevo, el total volvió a 8.</li>
+  <li>Restauración con <code>gunzip -c respaldos/ARCHIVO.sql.gz | docker compose exec -T db psql -U colegio colegio</code>: el total volvió a 9 y el estudiante de control reapareció.</li>
+</ol>
+<p class="nota"><strong>Mejora al script.</strong> Con el <code>pg_dump</code> original, la restauración choca con las tablas que <code>db/init</code> recrea al subir con un volumen vacío (errores de duplicados). Se añadió <code>--clean --if-exists</code> al <code>pg_dump</code>, de modo que el respaldo incluye <code>DROP ... IF EXISTS</code> y el comando de restauración del taller funciona tal cual, sin errores. También se incluyó <code>respaldar.ps1</code> para PowerShell. En un servidor se programaría con cron: <code>0 2 * * * cd /ruta/despliegue-colegio &amp;&amp; ./respaldar.sh</code>.</p>
+<p>La parte B (VPS con dominio y HTTPS) es opcional y no se realizó; <code>compose.prod.yaml</code> con Traefik queda listo para usarla.</p>
+
+<h2>Reto adicional: escaneo de seguridad con Trivy</h2>
+<p>Evidencia: <code>reto-trivy.txt</code>. Se añadió al workflow el job <code>escaneo</code>, que construye las dos imágenes de producción y ejecuta Trivy 0.77.0 (imagen oficial con versión fija) con <code>--severity CRITICAL --ignore-unfixed --exit-code 1</code>. El job <code>publicar</code> ahora depende de <code>pruebas</code> y de <code>escaneo</code>. Al ejecutarlo localmente encontró:</p>
+<table>
+  <tr><th>Imagen</th><th>Hallazgo crítico</th><th>Corrección</th></tr>
+  <tr><td>colegio-web</td><td>CVE-2026-111497 en <code>brotli-libs</code> de la imagen base nginx-unprivileged</td><td><code>apk upgrade --no-cache</code> en la etapa <code>produccion</code> (como root y de vuelta al usuario 101)</td></tr>
+  <tr><td>colegio-api</td><td>CVE-2026-137199 en <code>cross-spawn</code>, dentro del npm que trae la imagen de Node</td><td>Eliminar npm, npx, yarn y corepack de la etapa <code>produccion</code> (la API se ejecuta con <code>node</code> directamente) y <code>apk upgrade</code></td></tr>
+</table>
+<p class="ok">Resultado: 0 vulnerabilidades HIGH o CRITICAL con parche disponible en ambas imágenes. Las 20 pruebas siguen pasando y el sistema completo sigue levantando <em>healthy</em>.</p>
+
+<h2>Entregables</h2>
+<table>
+  <tr><th>Entregable</th><th>Estado</th></tr>
+  <tr><td>Archivos de contenerización sin secretos</td><td>Listos en <code>C:\Proyectos\colegio-docker</code> con historial Git. Falta subirlos a GitHub.</td></tr>
+  <tr><td>Imágenes en GHCR (1.0.0, 1.0, sha-*, latest)</td><td>Pendiente: requiere token y repositorio. Flujo ensayado con un registro local.</td></tr>
+  <tr><td>Informe en PDF</td><td>Este documento (<code>informe/Informe-Taller-Docker.pdf</code>).</td></tr>
+  <tr><td>README actualizado</td><td>Listo: desarrollo, producción, respaldo y CI/CD.</td></tr>
+  <tr><td>Bonificación</td><td>Reto de Trivy completado y documentado.</td></tr>
+</table>
+
+</body>
+</html>

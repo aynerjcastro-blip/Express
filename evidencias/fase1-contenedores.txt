@@ -1,10 +1,6 @@
 $ docker run hello-world
 Unable to find image 'hello-world:latest' locally
 latest: Pulling from library/hello-world
-4f55086f7dd0: Pulling fs layer
-4f55086f7dd0: Download complete
-4f55086f7dd0: Pull complete
-d5e71e642bf5: Download complete
 Digest: sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa
 Status: Downloaded newer image for hello-world:latest
 
@@ -33,32 +29,6 @@ For more examples and ideas, visit:
 $ docker run -d --name prueba-web -p 8080:80 nginx:1.29-alpine
 Unable to find image 'nginx:1.29-alpine' locally
 1.29-alpine: Pulling from library/nginx
-612c0c1df4c5: Pulling fs layer
-aee4e54b3865: Pulling fs layer
-583599bb7d38: Pulling fs layer
-4a8b0b2a5b19: Pulling fs layer
-82736a35d0e7: Pulling fs layer
-6a0ac1617861: Pulling fs layer
-453da7dbc73e: Pulling fs layer
-781ff50d2644: Pulling fs layer
-453da7dbc73e: Download complete
-aee4e54b3865: Download complete
-583599bb7d38: Download complete
-4a8b0b2a5b19: Download complete
-82736a35d0e7: Download complete
-6a0ac1617861: Download complete
-781ff50d2644: Download complete
-6a0ac1617861: Pull complete
-612c0c1df4c5: Download complete
-583599bb7d38: Pull complete
-82736a35d0e7: Pull complete
-e8fc446e336c: Download complete
-6192e1e6a438: Download complete
-aee4e54b3865: Pull complete
-781ff50d2644: Pull complete
-453da7dbc73e: Pull complete
-4a8b0b2a5b19: Pull complete
-612c0c1df4c5: Pull complete
 Digest: sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
 Status: Downloaded newer image for nginx:1.29-alpine
 1b8e0d68f5f9ad7ab96a85a835516c1c7806c3e34aa08649d07d8e9c40617055
@@ -144,10 +114,6 @@ prueba-web
 $ docker run --rm alpine ps
 Unable to find image 'alpine:latest' locally
 latest: Pulling from library/alpine
-881fc932939e: Pulling fs layer
-881fc932939e: Already exists
-86ff264fe568: Download complete
-c35a7d82b8fa: Download complete
 Digest: sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 Status: Downloaded newer image for alpine:latest
 PID   USER     TIME  COMMAND
@@ -175,34 +141,6 @@ $ docker run --rm --memory=64m alpine cat /sys/fs/cgroup/memory.max
 $ docker run -d --name pg-temporal -e POSTGRES_PASSWORD=clave postgres:17-alpine
 Unable to find image 'postgres:17-alpine' locally
 17-alpine: Pulling from library/postgres
-b88a5d98edb6: Pulling fs layer
-c795bf66a383: Pulling fs layer
-5bc1f3ef349d: Pulling fs layer
-329a9259bb19: Pulling fs layer
-881fc932939e: Pulling fs layer
-3bfefdb8e856: Pulling fs layer
-3834788888c5: Pulling fs layer
-347a7fa9ed72: Pulling fs layer
-517559d123bd: Pulling fs layer
-881fc932939e: Already exists
-b88a5d98edb6: Download complete
-5bc1f3ef349d: Download complete
-329a9259bb19: Download complete
-347a7fa9ed72: Download complete
-517559d123bd: Download complete
-3834788888c5: Download complete
-3bfefdb8e856: Download complete
-5bc1f3ef349d: Pull complete
-fc266ea8b801: Download complete
-329a9259bb19: Pull complete
-3bfefdb8e856: Pull complete
-d6bd5d959dd4: Download complete
-c795bf66a383: Download complete
-c795bf66a383: Pull complete
-b88a5d98edb6: Pull complete
-347a7fa9ed72: Pull complete
-517559d123bd: Pull complete
-3834788888c5: Pull complete
 Digest: sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
 Status: Downloaded newer image for postgres:17-alpine
 2a942aaf00789f896562405908affc42a49940db8cc2f2d8c4d372955208ed86
