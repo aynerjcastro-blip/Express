@@ -1,0 +1,17 @@
+## Despliegue de la versión publicada en GHCR, sin código fuente
+IMAGEN_PREFIJO=ghcr.io/aynerjcastro-blip/colegio
+TAG=1.0.0
+$ docker compose pull
+ Image postgres:17-alpine Pulled 
+ Image ghcr.io/aynerjcastro-blip/colegio-api:1.0.0 Pulled 
+ Image ghcr.io/aynerjcastro-blip/colegio-web:1.0.0 Pulled 
+$ docker compose up -d --no-build
+ Container colegio-db-1 Started 
+ Container colegio-api-1 Started 
+ Container colegio-web-1 Started 
+SERVICE   IMAGE                                         STATUS
+api       ghcr.io/aynerjcastro-blip/colegio-api:1.0.0   Up 6 seconds (healthy)
+db        postgres:17-alpine                            Up 12 seconds (healthy)
+web       ghcr.io/aynerjcastro-blip/colegio-web:1.0.0   Up Less than a second (health: starting)
+$ curl http://localhost:8080/api/salud
+{"estado":"ok","baseDeDatos":"conectada","version":"1.0.0"}

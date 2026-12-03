@@ -39,7 +39,7 @@
 </div>
 
 <h2>Resumen</h2>
-<p>Se completaron las fases 0 a 5 y la parte A de la fase 7 sobre el proyecto <code>colegio-docker</code>, con la evidencia de cada fase guardada en la carpeta <code>evidencias/</code>. La fase 6 (GHCR y GitHub Actions) quedó preparada y validada localmente; su publicación en GitHub está pendiente porque requiere el token y el repositorio del estudiante. Como reto adicional se añadió un escaneo de seguridad con Trivy al pipeline, que obligó a corregir dos vulnerabilidades críticas en las imágenes.</p>
+<p>Se completaron las fases 0 a 7 (parte A) sobre el proyecto <code>colegio-docker</code>, con la evidencia de cada fase guardada en la carpeta <code>evidencias/</code>. La fase 6 se completó en GitHub: el pipeline prueba, escanea y publica las imágenes en GHCR, y un pull request con una prueba rota quedó bloqueado. Como reto adicional se añadió un escaneo de seguridad con Trivy al pipeline, que obligó a corregir dos vulnerabilidades críticas en las imágenes.</p>
 <p>Durante las pruebas se encontraron y corrigieron tres problemas reales del proyecto:</p>
 <ol>
   <li><strong>La API se caía cuando PostgreSQL se reiniciaba</strong> (Fase 4). El pool de <code>pg</code> emite un evento <code>error</code> cuando la base cierra las conexiones inactivas, y al no estar manejado terminaba el proceso de Node. Se añadió <code>pool.on("error", ...)</code> en <code>backend/src/db/pool.js</code>.</li>
@@ -156,24 +156,22 @@ colegio-web-1   web       Up 12 seconds (healthy)</pre>
 <p>Con un estudiante extra (total 9): tras <code>down</code> y <code>up</code> el total siguió en 9 (el volumen <code>colegio_datos-db</code> se conserva); tras <code>down -v</code> y <code>up</code> volvió a 8, los estudiantes iniciales, porque se borró el volumen y los scripts de <code>db/init</code> se ejecutaron de nuevo.</p>
 
 <h2>Fase 6. Registro de imágenes y CI/CD</h2>
-<p class="nota"><strong>Pendiente del estudiante.</strong> Esta fase requiere un token de GitHub con <code>write:packages</code> y crear el repositorio <code>colegio-docker</code>; no se publicó nada en GitHub sin esa autorización. Lo que sí quedó listo y verificado:</p>
-<ul>
-  <li>El workflow <code>.github/workflows/docker.yml</code> tiene los jobs <code>pruebas</code>, <code>escaneo</code> (nuevo, Trivy) y <code>publicar</code> (matriz api/web, etiquetas semver, <code>sha-*</code> y <code>latest</code>). Se validó con <code>actionlint</code> sin errores.</li>
-  <li>El job <code>pruebas</code> reproduce localmente lo mismo que <code>docker build --target pruebas</code>, y ya se demostró que falla con una prueba rota (Fase 3).</li>
-  <li>El flujo de publicar, descargar y ejecutar se ensayó completo con un registro local (<code>registry:3</code> en <code>localhost:5000</code>), ver Fase 7.</li>
-  <li>El repositorio Git local tiene la rama <code>main</code> con todos los commits y sin secretos.</li>
-</ul>
-<p>Comandos para terminarla (PowerShell):</p>
-<pre>$env:GITHUB_USER = "luminuos09"
-$env:TOKEN | docker login ghcr.io -u $env:GITHUB_USER --password-stdin
-$env:IMAGEN_PREFIJO = "ghcr.io/$env:GITHUB_USER/colegio"; $env:TAG = "0.1.0"
-docker compose build api web; docker compose push api web
-git remote add origin https://github.com/$env:GITHUB_USER/colegio-docker.git
-git push -u origin main
-git tag v1.0.0; git push origin v1.0.0</pre>
+<p>Evidencia: <code>evidencias/fase6/</code>. Repositorio: <a href="https://github.com/aynerjcastro-blip/Express">github.com/aynerjcastro-blip/Express</a>, sin secretos (<code>.env</code> y <code>secrets/*.txt</code> excluidos).</p>
+<h3>Pipeline</h3>
+<p>El workflow <code>.github/workflows/docker.yml</code> tiene tres jobs: <code>pruebas</code> (etapa <code>pruebas</code> del backend), <code>escaneo</code> (Trivy, reto adicional) y <code>publicar</code> (matriz api/web). <code>publicar</code> depende de los otros dos y no corre en pull requests. Se validó con <code>actionlint</code> sin errores.</p>
+<p>El push de la etiqueta <code>v1.0.0</code> ejecutó el pipeline completo con éxito en 1 min 49 s: primero las pruebas y los dos escaneos en paralelo, y después la publicación de <code>api</code> y <code>web</code>, también en paralelo.</p>
+<figure><img src="../evidencias/fase6/actions-v1.0.0.png" alt="Actions v1.0.0"><figcaption>Ejecución exitosa de Actions para v1.0.0.</figcaption></figure>
+<h3>Imágenes en GHCR</h3>
+<p><code>ghcr.io/aynerjcastro-blip/colegio-api</code> y <code>colegio-web</code> son públicas y tienen las etiquetas <code>1.0.0</code>, <code>1.0</code>, <code>latest</code> y <code>sha-02d2287</code>, calculadas por <code>docker/metadata-action</code> a partir de la etiqueta semántica y del commit.</p>
+<figure><img src="../evidencias/fase6/packages-colegio-api.png" alt="Packages"><figcaption>Paquete colegio-api con sus etiquetas.</figcaption></figure>
+<h3>Pull request con una prueba rota</h3>
+<p>En la rama <code>prueba-rota</code> se cambió <code>grado: 12</code> por <code>grado: 10</code> y se abrió el PR #1 hacia <code>main</code>. El job <code>pruebas</code> falló (<code>process "/bin/sh -c npm test" did not complete successfully: exit code: 1</code>), <code>publicar</code> se omitió y en GHCR no apareció ninguna etiqueta nueva. El PR se cerró sin fusionar.</p>
+<figure><img src="../evidencias/fase6/pr-pipeline-fallido.png" alt="PR fallido"><figcaption>Pipeline del PR #1: las pruebas fallan y no se publica nada.</figcaption></figure>
+<h3>Ejecutar la versión publicada sin construir</h3>
+<p>Con <code>IMAGEN_PREFIJO=ghcr.io/aynerjcastro-blip/colegio</code> y <code>TAG=1.0.0</code>, después de borrar las imágenes locales, <code>docker compose pull</code> y <code>up -d --no-build</code> levantaron el sistema desde el registro: <code>{"estado":"ok","baseDeDatos":"conectada","version":"1.0.0"}</code> (ver <code>despliegue-ghcr.txt</code>).</p>
 
 <h2>Fase 7. Producción y observabilidad (parte A)</h2>
-<p>Evidencia: <code>fase7-produccion.txt</code>, <code>fase7-version-1.0.0.png</code>, <code>fase7-version-1.1.0.png</code>, <code>fase7-respaldos/</code>. Como GHCR está pendiente, el registro se simuló con <code>registry:3</code> en <code>localhost:5000</code>: el procedimiento es idéntico, solo cambia <code>IMAGEN_PREFIJO</code>.</p>
+<p>Evidencia: <code>fase7-produccion.txt</code>, <code>fase7-version-1.0.0.png</code>, <code>fase7-version-1.1.0.png</code>, <code>fase7-respaldos/</code>. Las pruebas de actualización y reversión se hicieron con un registro local (<code>registry:3</code> en <code>localhost:5000</code>) para poder publicar una versión 1.1.0 sin afectar las etiquetas oficiales; el procedimiento es idéntico al de GHCR, solo cambia <code>IMAGEN_PREFIJO</code>. El despliegue de 1.0.0 directamente desde GHCR se documenta en la Fase 6.</p>
 <h3>Despliegue desde el registro, sin código fuente</h3>
 <p>La carpeta <code>despliegue-colegio/</code> solo contiene <code>compose.yaml</code>, <code>compose.prod.yaml</code>, <code>db/</code>, <code>secrets/</code> y <code>.env</code> (<code>IMAGEN_PREFIJO=localhost:5000/colegio</code>, <code>TAG=1.0.0</code>). Antes se borraron las imágenes locales. <code>docker compose pull</code> y <code>up -d --no-build</code> dejaron el sistema respondiendo en 12.5 s con <code>"version":"1.0.0"</code>.</p>
 <h3>Observabilidad con 500 peticiones</h3>
@@ -218,8 +216,8 @@ git tag v1.0.0; git push origin v1.0.0</pre>
 <h2>Entregables</h2>
 <table>
   <tr><th>Entregable</th><th>Estado</th></tr>
-  <tr><td>Archivos de contenerización sin secretos</td><td>Listos en <code>C:\Proyectos\colegio-docker</code> con historial Git. Falta subirlos a GitHub.</td></tr>
-  <tr><td>Imágenes en GHCR (1.0.0, 1.0, sha-*, latest)</td><td>Pendiente: requiere token y repositorio. Flujo ensayado con un registro local.</td></tr>
+  <tr><td>Repositorio en GitHub sin secretos</td><td>Listo: github.com/aynerjcastro-blip/Express</td></tr>
+  <tr><td>Imágenes en GHCR (1.0.0, 1.0, sha-*, latest)</td><td>Listo: colegio-api y colegio-web publicadas por el pipeline.</td></tr>
   <tr><td>Informe en PDF</td><td>Este documento (<code>informe/Informe-Taller-Docker.pdf</code>).</td></tr>
   <tr><td>README actualizado</td><td>Listo: desarrollo, producción, respaldo y CI/CD.</td></tr>
   <tr><td>Bonificación</td><td>Reto de Trivy completado y documentado.</td></tr>
