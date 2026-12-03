@@ -80,6 +80,12 @@ services:
         condition: service_healthy
     networks:
       - red-web
+    healthcheck:                         # Nginx sirve la SPA (wget viene en la imagen Alpine)
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   # ---------- Herramienta opcional: Adminer (perfil "herramientas") ----------
   adminer:

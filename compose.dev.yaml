@@ -20,6 +20,10 @@ services:
       - ./backend/src:/app/src         # node --watch reinicia al guardar
     ports:
       - "3000:3000"
+    develop:                           # docker compose watch: en Docker Desktop (Windows/macOS)
+      watch:                           # node --watch no recibe eventos del bind mount; Compose
+        - path: ./backend/src          # vigila desde el host y reinicia el contenedor
+          action: restart
 
   web:
     build:
@@ -33,3 +37,5 @@ services:
       - ./frontend/index.html:/app/index.html
     ports: !override
       - "5173:5173"
+    healthcheck:                       # en desarrollo responde Vite en 5173, no Nginx en 8080
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
