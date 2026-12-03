@@ -1,0 +1,89 @@
+$ docker build --target pruebas -t colegio-api:pruebas ./backend
+#8 DONE 0.0s
+#11 DONE 1.7s
+#12 DONE 0.1s
+#13 [pruebas 1/1] RUN npm test
+#13 0.796 # tests 20
+#13 0.796 # suites 4
+#13 0.796 # pass 20
+#13 0.796 # fail 0
+#13 0.796 # cancelled 0
+#13 0.796 # skipped 0
+#13 0.796 # duration_ms 359.188377
+#13 DONE 0.8s
+#14 naming to docker.io/library/colegio-api:pruebas
+#14 naming to docker.io/library/colegio-api:pruebas done
+#14 DONE 0.6s
+
+$ docker build --target produccion -t colegio-api:local ./backend
+sha256:b84015e38c2ddea22b526d921cfe9cfd20f54fa8ee6acecdcacb3d2e4ddb69cc
+
+## Prueba rota a propósito (grado: 12 -> grado: 10)
+#12 0.836     not ok 3 - rechaza un grado fuera del rango
+#12 0.836 not ok 3 - validarEstudiante
+#12 0.839 # tests 20
+#12 0.839 # pass 19
+#12 0.839 # fail 1
+#12 ERROR: process "/bin/sh -c npm test" did not complete successfully: exit code: 1
+0.839 # fail 1
+ERROR: failed to build: failed to solve: process "/bin/sh -c npm test" did not complete successfully: exit code: 1
+codigo de salida del build: 1
+(cambio revertido)
+
+$ docker build -t colegio-web:local --build-arg VITE_APP_VERSION=0.1.0 ./frontend
+sha256:13384cd4d33ab3f8349188fe399496e3291e1dd7661189a9e399947863375495
+$ docker build -t colegio-web:dev --target desarrollo ./frontend
+sha256:569263ec2a3cb774c9ddc32ff17a0bb5851642a4267a1fc8a8648bac9e091cce
+
+$ docker images "colegio-*"
+IMAGE                 ID             DISK USAGE   CONTENT SIZE   EXTRA
+colegio-api:local     b84015e38c2d        246MB         62.2MB        
+colegio-api:pruebas   500f93d9dc73        249MB         62.7MB        
+colegio-api:shell     e195e8a5e7ae        252MB         63.6MB        
+colegio-api:v1        6d6700768b55       1.64GB          411MB        
+colegio-api:v2        e273af5e98dd        252MB         63.6MB        
+colegio-web:dev       569263ec2a3c        370MB         94.9MB        
+colegio-web:local     13384cd4d33a       81.9MB         23.2MB        
+
+$ docker history colegio-web:local
+IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT
+13384cd4d33a   8 seconds ago    EXPOSE 8080/tcp                                 0B        buildkit.dockerfile.v0
+<missing>      8 seconds ago    COPY /app/dist /usr/share/nginx/html # build…   279kB     buildkit.dockerfile.v0
+<missing>      11 seconds ago   COPY nginx.conf /etc/nginx/conf.d/default.co…   20.5kB    buildkit.dockerfile.v0
+<missing>      11 seconds ago   LABEL org.opencontainers.image.title=colegio…   0B        buildkit.dockerfile.v0
+<missing>      6 months ago     USER 101                                        0B        buildkit.dockerfile.v0
+<missing>      6 months ago     RUN |2 UID=101 GID=101 /bin/sh -c set -x    …   43.6MB    buildkit.dockerfile.v0
+<missing>      6 months ago     USER root                                       0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ARG GID=101                                     0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ARG UID=101                                     0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENV NJS_RELEASE=1                               0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENV NJS_VERSION=0.9.6                           0B        buildkit.dockerfile.v0
+<missing>      6 months ago     CMD ["nginx" "-g" "daemon off;"]                0B        buildkit.dockerfile.v0
+<missing>      6 months ago     USER 101                                        0B        buildkit.dockerfile.v0
+<missing>      6 months ago     STOPSIGNAL SIGQUIT                              0B        buildkit.dockerfile.v0
+<missing>      6 months ago     EXPOSE [8080/tcp]                               0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENTRYPOINT ["/docker-entrypoint.sh"]            0B        buildkit.dockerfile.v0
+<missing>      6 months ago     COPY 30-tune-worker-processes.sh /docker-ent…   16.4kB    buildkit.dockerfile.v0
+<missing>      6 months ago     COPY 20-envsubst-on-templates.sh /docker-ent…   12.3kB    buildkit.dockerfile.v0
+<missing>      6 months ago     COPY 15-local-resolvers.envsh /docker-entryp…   12.3kB    buildkit.dockerfile.v0
+<missing>      6 months ago     COPY 10-listen-on-ipv6-by-default.sh /docker…   12.3kB    buildkit.dockerfile.v0
+<missing>      6 months ago     COPY docker-entrypoint.sh / # buildkit          8.19kB    buildkit.dockerfile.v0
+<missing>      6 months ago     RUN |2 UID=101 GID=101 /bin/sh -c sed -i 's,…   61.4kB    buildkit.dockerfile.v0
+<missing>      6 months ago     RUN |2 UID=101 GID=101 /bin/sh -c set -x    …   5.59MB    buildkit.dockerfile.v0
+<missing>      6 months ago     ARG GID=101                                     0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ARG UID=101                                     0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENV DYNPKG_RELEASE=1                            0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENV PKG_RELEASE=1                               0B        buildkit.dockerfile.v0
+<missing>      6 months ago     ENV NGINX_VERSION=1.29.8                        0B        buildkit.dockerfile.v0
+<missing>      6 months ago     LABEL maintainer=NGINX Docker Maintainers <d…   0B        buildkit.dockerfile.v0
+<missing>      7 months ago     CMD ["/bin/sh"]                                 0B        buildkit.dockerfile.v0
+<missing>      7 months ago     ADD alpine-minirootfs-3.23.4-x86_64.tar.gz /…   9.11MB    buildkit.dockerfile.v0
+
+$ docker run --rm colegio-web:local id
+uid=101(nginx) gid=101(nginx) groups=101(nginx),101(nginx)
+$ docker run --rm colegio-web:local which node
+(código 1: Node no está en la imagen)
+$ docker run --rm colegio-api:local ls
+node_modules
+package.json
+src

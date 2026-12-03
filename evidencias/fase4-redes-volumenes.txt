@@ -1,0 +1,94 @@
+## Paso 1
+e7c0244b8801f9f43d601b2514ca4457b70a56721a6ac1944312205a452c460d
+cf753e2a47b2731552d081f3a98311357916d58a08174f7d0ae80987a7ee5650
+datos-db
+NETWORK ID     NAME        DRIVER    SCOPE
+cf753e2a47b2   red-datos   bridge    local
+e7c0244b8801   red-web     bridge    local
+DRIVER    VOLUME NAME
+local     datos-db
+
+## Paso 2
+62110ed112ae2524013751f916b3fe20e5eee943bc45470cfc342a30a5096f79
+$ docker logs db | grep -i docker-entrypoint-initdb.d
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/01-esquema.sql
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/02-datos.sql
+$ psql SELECT documento, nombre, grado FROM estudiantes;
+ documento  |  nombre   | grado 
+------------+-----------+-------
+ 1065100001 | Valentina |     0
+ 1065100002 | Santiago  |     1
+ 1065100003 | Isabella  |     3
+ 1065100004 | Matías    |     5
+ 1065100005 | Mariana   |     5
+ 1065100006 | Samuel    |     7
+ 1065100007 | Luciana   |     9
+ 1065100008 | Sebastián |    11
+(8 rows)
+
+## Paso 3
+770bc0f8d80c8f84df3f7c6241f48c93faa3a2fd11a437757ceb881f5c860466
+{ estado: 'ok', baseDeDatos: 'conectada', version: 'dev' }
+## Paso 4
+551a55a3a2f34947a840807481f8c0f893f8611930622fe56dc387bca40747a9
+$ curl http://localhost:8080/api/estudiantes/estadisticas
+{"total":8,"grados":7,"porGrado":[{"grado":0,"total":1},{"grado":1,"total":1},{"grado":3,"total":1},{"grado":5,"total":2},{"grado":7,"total":1},{"grado":9,"total":1},{"grado":11,"total":1}]}
+$ POST /api/estudiantes (registro de un estudiante nuevo)
+HTTP/1.1 201 Created
+Location: /api/estudiantes/9
+{"id":9,"documento":"1065999001","nombre":"Ayner","apellido":"Castro","grado":11,"creadoEn":"2026-12-03T22:01:39.937Z"}
+## Paso 5
+$ docker exec web nslookup api
+Server:		127.0.0.11
+Address:	127.0.0.11:53
+
+Non-authoritative answer:
+Name:	api
+Address: 172.19.0.2
+
+Non-authoritative answer:
+
+(código 0)
+$ docker exec web nslookup db
+Server:		127.0.0.11
+Address:	127.0.0.11:53
+
+;; connection timed out; no servers could be reached
+
+(código 1)
+$ docker exec db ping -c 1 8.8.8.8
+ping: sendto: Network unreachable
+PING 8.8.8.8 (8.8.8.8): 56 data bytes
+(código 1)
+## Paso 6: persistencia
+db
+dc2c9be538eda530155ebf457f15eb929a8328a5dc10fd7602fd0785e4f77269
+$ docker logs db | grep -c initdb.d
+0
+$ curl http://localhost:8080/api/estudiantes (busca el estudiante registrado)
+## Paso 7: respaldo y limpieza
+-rw-r--r-- 1 ASUS 197609 2976 Dec  3 17:02 evidencias/respaldo-fase4.sql
+1
+web
+api
+db
+red-web
+red-datos
+datos-db
+
+## Paso 6 (repetido tras corregir backend/src/db/pool.js)
+Hallazgo: en la primera ejecución la API se cayó al eliminar db (evento 'error' del pool de pg sin manejar) y Nginx respondió 504/502.
+POST estudiante -> HTTP 201
+$ docker rm -f db  &&  docker run ... (mismo volumen)
+$ docker logs db | grep -c initdb.d
+0
+"documento":"1065999001","nombre":"Ayner","apellido":"Castro","grado":11,"creadoEn":"2026-12-03T22:04:46.201Z"}
+  -> HTTP 200
+"documento":"1065999001","nombre":"Ayner","apellido":"Castro","grado":11,"creadoEn":"2026-12-03T22:04:46.201Z"}
+  -> HTTP 200
+$ docker ps --filter name=api
+api Up 12 seconds
+$ docker logs api | grep pool
+{"nivel":"error","fecha":"2026-12-03T22:04:46.381Z","mensaje":"Conexión inactiva del pool perdida","detalle":"Connection terminated unexpectedly"}
+respaldo-fase4.sql: 2976 bytes
+limpieza completa

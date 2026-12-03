@@ -28,9 +28,40 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
 
+  # Reto adicional: escaneo de seguridad. Si Trivy encuentra una vulnerabilidad
+  # CRÍTICA con parche disponible, el job falla y no se publica ninguna imagen.
+  escaneo:
+    name: Escaneo de seguridad ${{ matrix.servicio }} (Trivy)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - servicio: api
+            contexto: ./backend
+          - servicio: web
+            contexto: ./frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Construir la imagen de producción sin publicarla
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.contexto }}
+          target: produccion
+          load: true
+          push: false
+          tags: escaneo/colegio-${{ matrix.servicio }}:ci
+          cache-from: type=gha,scope=${{ matrix.servicio }}
+      - name: Trivy (falla ante vulnerabilidades críticas)
+        # Se usa la imagen oficial con versión fija en lugar de una acción de terceros
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.77.0 image --severity CRITICAL --ignore-unfixed \
+            --exit-code 1 --no-progress escaneo/colegio-${{ matrix.servicio }}:ci
+
   publicar:
     name: Publicar ${{ matrix.servicio }}
-    needs: pruebas
+    needs: [pruebas, escaneo]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:

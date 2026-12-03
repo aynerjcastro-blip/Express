@@ -35,6 +35,13 @@ RUN npm test
 # ---------- Etapa produccion: imagen final, mínima y sin privilegios ----------
 FROM base AS produccion
 ENV NODE_ENV=production
+# La API se ejecuta con node directamente: npm, npx, yarn y corepack no hacen falta en
+# producción y traen dependencias con vulnerabilidades (Trivy: cross-spawn crítico).
+# "apk upgrade" aplica los parches de seguridad publicados para el sistema base Alpine.
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 LABEL org.opencontainers.image.title="colegio-api" \
       org.opencontainers.image.description="API REST del Sistema de Administración de un Colegio"
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules

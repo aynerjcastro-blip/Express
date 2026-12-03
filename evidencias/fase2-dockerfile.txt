@@ -1,0 +1,78 @@
+## v1 (primera construcción)
+tiempo: 47.1s
+## v1 tras cambiar src/app.js
+tiempo: 5.9s
+#6 CACHED
+#8 [4/4] RUN npm ci
+## v2 (primera construcción)
+tiempo: 7.4s
+## v2 tras cambiar src/app.js
+tiempo: 1.6s
+#6 CACHED
+#7 CACHED
+#8 [4/5] RUN npm ci --omit=dev
+#8 CACHED
+
+$ docker images colegio-api
+IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA
+colegio-api:v1   6d6700768b55       1.64GB          411MB        
+colegio-api:v2   e273af5e98dd        252MB         63.6MB        
+
+## Paso 4: API sin base de datos
+3925e58d089dd11e41ea79daea0b52b9582d1a9a604045fd2af07bb3dc4111e8
+$ curl -i http://localhost:3000/api/salud
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/json; charset=utf-8
+Content-Length: 68
+ETag: W/"44-HVGmfia9plP0rvmYmMCZH9wtnL8"
+Date: Thu, 03 Dec 2026 21:59:58 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"estado":"degradado","baseDeDatos":"sin conexión","version":"dev"}
+$ docker logs api-sola
+{"nivel":"info","fecha":"2026-12-03T21:59:54.960Z","mensaje":"API escuchando en el puerto 3000","version":"dev"}
+$ docker exec api-sola whoami
+node
+docker stop (forma exec): 0.53s
+
+$ docker run --rm colegio-api:v2   (sin variables obligatorias)
+file:///app/src/config/config.js:13
+    throw new Error(`Falta la variable de entorno ${nombre} (o ${nombre}_FILE)`);
+          ^
+
+Error: Falta la variable de entorno DB_NAME (o DB_NAME_FILE)
+    at leerVariable (file:///app/src/config/config.js:13:11)
+    at leer (file:///app/src/config/config.js:19:43)
+    at cargarConfig (file:///app/src/config/config.js:27:17)
+    at file:///app/src/server.js:12:16
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+
+## Paso 5: forma shell
+$ docker exec api-shell ps
+PID   USER     TIME  COMMAND
+    1 node      0:00 node src/server.js
+   15 node      0:00 ps
+docker stop (forma shell): 0.56s
+
+## Paso 5 (complemento): v1 con 'CMD npm start' en forma shell sobre node:22 (Debian)
+$ docker exec api-v1 ps -ef
+UID          PID    PPID  C STIME TTY          TIME CMD
+root           1       0  0 22:00 ?        00:00:00 /bin/sh -c npm start
+root           8       1  5 22:00 ?        00:00:00 npm start
+root          19       8  0 22:00 ?        00:00:00 sh -c node src/server.js
+root          20      19  4 22:00 ?        00:00:00 node src/server.js
+root          28       0 99 22:00 ?        00:00:00 ps -ef
+docker stop (v1, forma shell + npm): 3.50s
+
+## Paso 5 (complemento): forma shell con un comando compuesto (sh queda como PID 1)
+$ docker exec api-sh2 ps
+PID   USER     TIME  COMMAND
+    1 node      0:00 sh -c node src/server.js; echo fin
+    7 node      0:00 node src/server.js
+   15 node      0:00 ps
+docker stop (sh como PID 1): 3.52s

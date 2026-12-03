@@ -1,0 +1,16 @@
+## Reto adicional: escaneo de seguridad con Trivy 0.77.0 (solo CRITICAL con parche disponible)
+Antes de los cambios: colegio-web:local -> 1 CRITICAL (brotli-libs CVE-2026-111497, base nginx-unprivileged 1.29-alpine); colegio-api:local -> 1 CRITICAL (cross-spawn CVE-2026-137199, dentro del npm que trae la imagen node).
+Corrección: frontend/Dockerfile ejecuta 'apk upgrade' en la etapa produccion; backend/Dockerfile elimina npm/npx/yarn/corepack de la etapa produccion.
+
+$ trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 colegio-api:local
+│ colegio-api:local (alpine 3.24.4)                     │  alpine  │        0        │    -    │
+código de salida: 0
+
+$ trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 colegio-web:local
+│ colegio-web:local (alpine 3.23.4) │ alpine │        0        │    -    │
+código de salida: 0
+
+Resumen HIGH+CRITICAL después de los cambios:
+colegio-api:local  {"HIGH":7}
+colegio-web:local  {}
+colegio-api:local (con apk upgrade)  {}

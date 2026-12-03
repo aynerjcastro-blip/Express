@@ -1,0 +1,7 @@
+# Fase 2 - versión 1: una sola etapa, deliberadamente mejorable
+FROM node:22
+WORKDIR /app
+COPY . .
+RUN npm ci
+EXPOSE 3000
+CMD npm start

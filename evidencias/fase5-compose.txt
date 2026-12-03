@@ -1,0 +1,116 @@
+$ docker compose config --quiet
+Archivo válido
+$ docker compose up -d --build
+ Container colegio-db-1 Created 
+ Container colegio-api-1 Creating 
+ Container colegio-api-1 Created 
+ Container colegio-web-1 Creating 
+ Container colegio-web-1 Created 
+ Container colegio-db-1 Starting 
+ Container colegio-db-1 Started 
+ Container colegio-db-1 Waiting 
+ Container colegio-db-1 Healthy 
+ Container colegio-api-1 Starting 
+ Container colegio-api-1 Started 
+ Container colegio-api-1 Waiting 
+ Container colegio-api-1 Healthy 
+ Container colegio-web-1 Starting 
+ Container colegio-web-1 Started 
+tiempo hasta todo arriba: 17s
+$ docker compose ps
+NAME            IMAGE                COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+colegio-api-1   colegio-api:local    "docker-entrypoint.s…"   api       13 seconds ago   Up 7 seconds (healthy)    3000/tcp
+colegio-db-1    postgres:17-alpine   "docker-entrypoint.s…"   db        13 seconds ago   Up 12 seconds (healthy)   5432/tcp
+colegio-web-1   colegio-web:local    "/docker-entrypoint.…"   web       13 seconds ago   Up 1 second               0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+
+$ curl http://localhost:8080/api/salud
+{"estado":"ok","baseDeDatos":"conectada","version":"local"}
+$ docker compose logs api (líneas JSON por petición)
+{"nivel":"info","fecha":"2026-12-03T22:05:15.688Z","mensaje":"API escuchando en el puerto 3000","version":"local"}
+{"nivel":"info","fecha":"2026-12-03T22:05:22.882Z","metodo":"GET","ruta":"/api/estudiantes","estado":200,"ms":4.3}
+{"nivel":"info","fecha":"2026-12-03T22:05:22.956Z","metodo":"GET","ruta":"/api/nada","estado":404,"ms":0.7}
+
+## Con healthcheck añadido al servicio web
+$ docker compose ps
+NAME            SERVICE   STATUS                    PORTS
+colegio-api-1   api       Up 36 seconds (healthy)   3000/tcp
+colegio-db-1    db        Up 41 seconds (healthy)   5432/tcp
+colegio-web-1   web       Up 12 seconds (healthy)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+
+## Paso 5: comportamiento ante fallos
+$ docker compose stop db
+ Container colegio-db-1 Stopped 
+$ curl -i http://localhost:8080/api/salud
+HTTP/1.1 503 Service Unavailable
+{"estado":"degradado","baseDeDatos":"sin conexión","version":"local"}
+(api pasó a unhealthy tras ~41s)
+$ docker compose ps
+SERVICE   STATUS
+api       Up 2 minutes (unhealthy)
+web       Up 2 minutes (healthy)
+$ docker compose start db
+ Container colegio-db-1 Started 
+(api volvió a healthy tras ~8s)
+$ docker compose ps
+SERVICE   STATUS
+api       Up 2 minutes (healthy)
+db        Up 9 seconds (healthy)
+web       Up 2 minutes (healthy)
+RestartCount de api: 0  (no se reinició)
+
+$ docker compose exec api kill 1
+$ docker compose ps
+SERVICE   STATUS
+api       Up 4 seconds (health: starting)
+db        Up 15 seconds (healthy)
+web       Up 2 minutes (healthy)
+$ docker inspect --format {{.RestartCount}} colegio-api-1
+1
+
+$ docker compose stop api   (detención manual)
+ Container colegio-api-1 Stopped 
+$ docker compose ps -a api
+SERVICE   STATUS
+api       Exited (0) 4 seconds ago
+RestartCount: 1  (sigue igual: la parada manual no dispara la política)
+ Container colegio-api-1 Started 
+
+## Paso 6: entorno de desarrollo (recarga en caliente)
+$ docker compose down
+ Network colegio_red-datos Removed 
+$ docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+ Container colegio-db-1 Started 
+ Container colegio-db-1 Healthy 
+ Container colegio-api-1 Started 
+ Container colegio-api-1 Healthy 
+ Container colegio-web-1 Started 
+SERVICE   IMAGE                STATUS                           PORTS
+api       colegio-api:dev      Up 7 seconds (healthy)           0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+db        postgres:17-alpine   Up 13 seconds (healthy)          5432/tcp
+web       colegio-web:dev      Up 1 second (health: starting)   0.0.0.0:5173->5173/tcp, [::]:5173->5173/tcp
+Cambio 1: título en Header.jsx -> Vite (con VITE_USE_POLLING=true):
+10:09:22 PM [vite] (client) hmr update /src/index.css, /src/components/Header/Header.jsx
+Cambio 2: campo colegio en /api/salud -> docker compose watch:
+Watch enabled
+ Container colegio-api-1 Restarting 
+ Container colegio-api-1 Started 
+service(s) ["api"] restarted
+$ curl http://localhost:5173/api/salud
+{"estado":"ok","baseDeDatos":"conectada","version":"local","colegio":"UNICESAR"}
+Nota: sin polling ni Compose Watch (proyecto en disco NTFS de Windows, Docker Desktop) ninguno de los dos cambios se detectó: los eventos inotify no cruzan el bind mount.
+
+## Paso 7: ciclo de los datos
+ Container colegio-web-1 Started 
+POST estudiante nuevo -> HTTP 201
+antes de down: "total":9
+$ docker compose down
+ Network colegio_red-datos Removed 
+$ docker compose up -d
+ Container colegio-web-1 Started 
+tras down/up: "total":9   (los datos se conservan en el volumen colegio_datos-db)
+$ docker compose down -v
+ Volume colegio_datos-db Removing 
+ Volume colegio_datos-db Removed 
+$ docker compose up -d
+ Container colegio-web-1 Started 
+tras down -v/up: "total":8   (solo los 8 estudiantes iniciales)
