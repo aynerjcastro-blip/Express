@@ -17,7 +17,7 @@ describe("validarEstudiante", () => {
   });
 
   it("rechaza un grado fuera del rango", () => {
-    const resultado = validarEstudiante({ ...valido, grado: 12 });
+    const resultado = validarEstudiante({ ...valido, grado: 10 });
     assert.equal(resultado.valido, false);
     assert.deepEqual(resultado.errores.map((e) => e.campo), ["grado"]);
   });
